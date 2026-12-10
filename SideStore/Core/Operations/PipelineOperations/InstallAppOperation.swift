@@ -25,9 +25,11 @@ final class InstallAppOperation: BasePipelineOperation<InstallAppOperationContex
     override func execute(parentProgress: Progress?) async throws -> InstalledApp {
         let startTime = CFAbsoluteTimeGetCurrent()
         debugLog("[InstallAppOperation] execute() started")
+        debugLog("[УСТАНОВКА] ---- stage started ----")  // SideStore-RU: stage marker for the log screen
         defer {
             let elapsed = CFAbsoluteTimeGetCurrent() - startTime
             debugLog("[InstallAppOperation] execute() took: \(String(format: "%.3fs", elapsed))")
+            debugLog("[УСТАНОВКА] ---- stage finished (\(String(format: "%.1f", elapsed)) s) ----")
         }
         try await super.executePreconditionCheck(parentProgress: parentProgress)
         

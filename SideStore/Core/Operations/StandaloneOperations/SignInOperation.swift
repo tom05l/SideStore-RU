@@ -144,25 +144,49 @@ final class SignInOperation: BaseStandaloneOperation<StandaloneOperationContext,
     
     private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
         self.appleIDEmailAddress = appleID
-        
-        let anisetteData = try await self.getAnisetteData()
+
         let handler = self.signInHandler
-        
         let xcodeVersion = await AnisetteConfigManager.shared.resolvedXcodeVersion()
 
-        let (account, session) = try await AuthManager.shared.signIn(
-            appleID: appleID,
-            password: password,
-            anisetteData: anisetteData,
-            xcodeVersion: xcodeVersion,
-            accountRepairHandler: { url, message in
-                await handler.accountRepair(url: url, message: message)
-            },
-            verificationHandler: { request in
-                try await handler.verificationCode(for: request)
-            }
-        )
-        
+        // SideStore-RU: if Apple rejects the anisette data (ADI errors such as
+        // -45061 / -45063), retry once with the other anisette source.
+        // Needs proper testing.
+        var anisetteData = try await self.getAnisetteData()
+        var account: ALTAccount
+        var session: ALTAppleAPISession
+        do {
+            self.debugLog("[ВХОД] Sending Apple ID credentials to Apple...")
+            (account, session) = try await AuthManager.shared.signIn(
+                appleID: appleID,
+                password: password,
+                anisetteData: anisetteData,
+                xcodeVersion: xcodeVersion,
+                accountRepairHandler: { url, message in
+                    await handler.accountRepair(url: url, message: message)
+                },
+                verificationHandler: { request in
+                    try await handler.verificationCode(for: request)
+                }
+            )
+        } catch where AnisetteRejectionDetector.isAnisetteRejection(error) {
+            self.debugLog("[ВХОД] Apple rejected anisette data (\(error)). Retrying with the other anisette source...")
+            AnisetteProvider.clearCachedData()
+            anisetteData = try await AnisetteProvider.fetch(handler: self.anisetteServerHandler, preferAlternateSource: true)
+            (account, session) = try await AuthManager.shared.signIn(
+                appleID: appleID,
+                password: password,
+                anisetteData: anisetteData,
+                xcodeVersion: xcodeVersion,
+                accountRepairHandler: { url, message in
+                    await handler.accountRepair(url: url, message: message)
+                },
+                verificationHandler: { request in
+                    try await handler.verificationCode(for: request)
+                }
+            )
+            self.debugLog("[ВХОД] Sign-in succeeded after switching anisette source.")
+        }
+
         AuthManager.shared.adsid = session.dsid
         AuthManager.shared.xcodeToken = session.authToken
         AuthManager.shared.currentAppleID = appleID

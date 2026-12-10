@@ -917,12 +917,12 @@ private extension MyAppsViewController
                 switch result
                 {
                 case .failure(let error) where error is CancellationError:
-                    self.collectionView.reloadItems(at: [indexPath])
+                    self.collectionView.safeReloadItems(at: [indexPath])
                     
                 case .failure(let error):
                     ToastView(error: error, opensLog: true).show(in: self)
                     
-                    self.collectionView.reloadItems(at: [indexPath])
+                    self.collectionView.safeReloadItems(at: [indexPath])
                     
                 case .success:
                     debugLog("Updated app: \(installedApp.bundleIdentifier)")
@@ -985,6 +985,36 @@ private extension MyAppsViewController
     #endif
     
     func sideloadApp(at url: URL, completion: @escaping (Result<Void, Error>) -> Void)
+    {
+        // SideStore-RU: warn about free Apple ID limits before installing.
+        let warnings = FreeAccountLimitAdvisor.warnings()
+        guard !warnings.isEmpty else {
+            self.performSideload(at: url, completion: completion)
+            return
+        }
+
+        debugLog("[ЛИМИТЫ] Showing pre-install warning: \(warnings.joined(separator: " | "))")
+
+        let alertController = UIAlertController(
+            title: "Перед установкой",
+            message: warnings.joined(separator: "\n\n"),
+            preferredStyle: .alert
+        )
+        alertController.addAction(UIAlertAction(title: "Продолжить", style: .default) { [weak self] _ in
+            guard let self else {
+                completion(.failure(OperationError.cancelled))
+                return
+            }
+            self.performSideload(at: url, completion: completion)
+        })
+        alertController.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in
+            debugLog("[ЛИМИТЫ] User cancelled install after limit warning.")
+            completion(.failure(OperationError.cancelled))
+        })
+        self.present(alertController, animated: true, completion: nil)
+    }
+
+    private func performSideload(at url: URL, completion: @escaping (Result<Void, Error>) -> Void)
     {
         self.pendingImportURL = nil
         self.navigationItem.leftBarButtonItem?.isIndicatingActivity = true
@@ -1621,7 +1651,7 @@ private extension MyAppsViewController
                 }
                 
                 DispatchQueue.main.async {
-                    self.collectionView.reloadSections([Section.activeApps.rawValue])
+                    self.collectionView.safeReloadSections([Section.activeApps.rawValue])
                 }
             }))
             

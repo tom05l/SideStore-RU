@@ -124,6 +124,15 @@ class ToastView: UIControl
 
     convenience init(error: Error, mode: InfoMode)
     {
+        // SideStore-RU: show a short Russian explanation ("what happened / what to do")
+        // instead of raw codes or HTML. The original error is written to the log.
+        if mode == .localizedDescription, let friendly = RussianErrorTranslator.translate(error)
+        {
+            debugLog("[ОШИБКА] \(friendly.title) | original: \(error)")
+            self.init(text: friendly.title, detailText: friendly.message)
+            return
+        }
+
         let error = error as NSError
         let mode = mode == .fullError ? ErrorProcessing.InfoMode.fullError : ErrorProcessing.InfoMode.localizedDescription
 

@@ -595,7 +595,7 @@ private extension BrowseViewController
                         if let indexPath = self.dataSource.fetchedResultsController.indexPath(forObject: app)
                         {
                             debugLog("BrowseViewController.finish: reloading item at \(indexPath)")
-                            self.collectionView.reloadItems(at: [indexPath])
+                            self.collectionView.safeReloadItems(at: [indexPath])
                         }
                         else
                         {

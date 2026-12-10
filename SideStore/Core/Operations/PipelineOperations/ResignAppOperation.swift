@@ -15,9 +15,11 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
     override func execute(parentProgress: Progress?) async throws -> ALTApplication {
         let startTime = CFAbsoluteTimeGetCurrent()
         debugLog("[ResignAppOperation] execute() started")
+        debugLog("[ПОДПИСЬ] ---- stage started ----")  // SideStore-RU: stage marker for the log screen
         defer {
             let elapsed = CFAbsoluteTimeGetCurrent() - startTime
             debugLog("[ResignAppOperation] execute() took: \(String(format: "%.3fs", elapsed))")
+            debugLog("[ПОДПИСЬ] ---- stage finished (\(String(format: "%.1f", elapsed)) s) ----")
         }
         try await super.executePreconditionCheck(parentProgress: parentProgress)
         

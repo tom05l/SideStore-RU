@@ -514,7 +514,7 @@ private extension FeaturedViewController
                         guard item == storeApp else { continue }
                         
                         UIView.performWithoutAnimation {
-                            self.collectionView.reloadItems(at: [indexPath])
+                            self.collectionView.safeReloadItems(at: [indexPath])
                         }
                     }
                 }

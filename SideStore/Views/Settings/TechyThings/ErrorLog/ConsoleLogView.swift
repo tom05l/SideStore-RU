@@ -225,6 +225,7 @@ public struct ConsoleLogView: View {
     @State private var fontSize: CGFloat = 12
     @State private var visibleIndices: Set<Int> = []
     @State private var showCopiedBanner: Bool = false
+    @State private var copiedBannerText: String = "Copied Visible Logs to Clipboard"
     #if os(tvOS)
     @State private var showTvMenu: Bool = false
     #endif
@@ -334,6 +335,21 @@ public struct ConsoleLogView: View {
                         }
                     }
                     
+                    Divider()
+
+                    // SideStore-RU: copy the whole log, not only the visible lines
+                    SwiftUI.Button(action: {
+                        copyAllLogs()
+                    }) {
+                        Label("Скопировать весь лог", systemImage: "doc.on.doc")
+                    }
+
+                    SwiftUI.Button(action: {
+                        showShareSheet = true
+                    }) {
+                        Label("Поделиться логом", systemImage: "square.and.arrow.up")
+                    }
+
                     Divider()
                     
                     if viewModel.importedURL == nil {
@@ -524,7 +540,7 @@ public struct ConsoleLogView: View {
         .overlay(
             Group {
                 if showCopiedBanner {
-                    Text("Copied Visible Logs to Clipboard")
+                    Text(copiedBannerText)
                         .font(.caption)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
@@ -551,6 +567,24 @@ public struct ConsoleLogView: View {
         #if !os(tvOS)
         UIPasteboard.general.string = textToCopy
         #endif
+        copiedBannerText = "Copied Visible Logs to Clipboard"
+        withAnimation {
+            showCopiedBanner = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            withAnimation {
+                showCopiedBanner = false
+            }
+        }
+    }
+
+    /// SideStore-RU: copies every loaded line of the active log (with timestamps).
+    private func copyAllLogs() {
+        let textToCopy = viewModel.logLines.joined(separator: "\n")
+        #if !os(tvOS)
+        UIPasteboard.general.string = textToCopy
+        #endif
+        copiedBannerText = "Весь лог скопирован (\(viewModel.logLines.count) строк)"
         withAnimation {
             showCopiedBanner = true
         }

@@ -365,7 +365,7 @@ private extension NewsViewController
                     }
                     
                     UIView.performWithoutAnimation {
-                        self.collectionView.reloadSections(IndexSet(integer: indexPath.section))
+                        self.collectionView.safeReloadSections(IndexSet(integer: indexPath.section))
                     }
                 }
             }
