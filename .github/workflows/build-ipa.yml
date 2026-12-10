@@ -1,0 +1,78 @@
+# Сборка неподписанного SideStore.ipa на бесплатном macOS-раннере GitHub.
+# Готовый файл появляется внизу страницы запуска, в разделе "Artifacts".
+# Запуск: автоматически при каждом изменении в ветке main
+# или вручную: вкладка Actions -> "Build IPA" -> "Run workflow".
+
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'LICENSE'
+  workflow_dispatch:
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build SideStore.ipa
+    runs-on: macos-26
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show available Xcode versions
+        run: |
+          sw_vers
+          ls -d /Applications/Xcode*.app || true
+
+      - name: Select newest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1.6.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Install ldid and xcbeautify
+        run: brew install ldid xcbeautify
+
+      - name: Set build number
+        run: |
+          python3 scripts/ci/workflow.py set-marketing-version "$(python3 scripts/ci/workflow.py get-marketing-version)-ru.${{ github.run_number }}"
+          python3 scripts/ci/workflow.py get-marketing-version
+
+      - name: Build (xcodebuild archive, no signing)
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          xcodebuild -version
+          NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions
+
+      - name: Fake-sign (keep entitlements for iloader)
+        run: make fakesign 2>&1 | tee -a build/logs/build.log
+
+      - name: Package IPA
+        run: |
+          make ipa 2>&1 | tee -a build/logs/build.log
+          ls -lh SideStore.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-RU-ipa
+          path: SideStore.ipa
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build/logs/
+          if-no-files-found: ignore
